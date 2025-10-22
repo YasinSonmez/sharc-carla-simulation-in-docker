@@ -1,12 +1,13 @@
-#!/bin/bash
+exit#!/bin/bash
 
 # === Configuration Parameters ===
-CARLA_CONTAINER="carla912.sif"
+CARLA_CONTAINER="carla-simulation.sif"
 CARLA_PORT=2000
 RECORDING_DURATION=30
 RECORDING_FILE="data/recordings/test.log"
 OUTPUT_DIR="data/images/test"
 REPLAY_MODE="follow"  # Options: follow, camera, data
+SEED=42  # Random seed for deterministic simulation
 
 module load ffmpeg
 # Create necessary directories
@@ -37,10 +38,11 @@ echo "Duration: $RECORDING_DURATION seconds"
 echo "Recording: $RECORDING_FILE"
 echo "Output: $OUTPUT_DIR"
 echo "Mode: $REPLAY_MODE"
+echo "Seed: $SEED"
 
 # Run the entire pipeline inside a single apptainer instance
 echo "Launching CARLA container..."
-apptainer run --nv -e $CARLA_CONTAINER ./carla_internal_pipeline.sh $CARLA_PORT $RECORDING_DURATION "$RECORDING_FILE" "$OUTPUT_DIR" $REPLAY_MODE
+apptainer run --nv -e $CARLA_CONTAINER ./carla_internal_pipeline.sh $CARLA_PORT $RECORDING_DURATION "$RECORDING_FILE" "$OUTPUT_DIR" $REPLAY_MODE $SEED
 
 PIPELINE_EXIT_CODE=$?
 

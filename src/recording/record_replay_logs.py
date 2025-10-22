@@ -2,9 +2,11 @@ import carla
 import time
 import os
 import argparse
+import random
+import numpy as np
 
-def record_log(client, world, duration=10, log_filename="recording.log"):
-    """Record CARLA simulation to a log file"""
+def record_log(client, world, duration=10, log_filename="recording.log", seed=None):
+    """Record CARLA simulation to a log file with deterministic settings"""
     # Ensure absolute path and create directory if needed
     log_filename = os.path.abspath(log_filename)
     os.makedirs(os.path.dirname(log_filename), exist_ok=True)
@@ -14,6 +16,30 @@ def record_log(client, world, duration=10, log_filename="recording.log"):
     print(f"Directory exists: {os.path.exists(os.path.dirname(log_filename))}")
     print(f"Directory writable: {os.access(os.path.dirname(log_filename), os.W_OK)}")
     
+    # Set up deterministic synchronous mode BEFORE recording
+    print("Configuring world for deterministic recording...")
+    settings = world.get_settings()
+    settings.synchronous_mode = True
+    settings.fixed_delta_seconds = 0.05  # 20 FPS
+    settings.substepping = True
+    settings.max_substep_delta_time = 0.01
+    settings.max_substeps = 10
+    world.apply_settings(settings)
+    
+    # Set seed if provided
+    if seed is not None:
+        print(f"Setting random seed: {seed}")
+        random.seed(seed)
+        np.random.seed(seed)
+        
+        # Set Traffic Manager seed
+        traffic_manager = client.get_trafficmanager(8000)
+        traffic_manager.set_random_device_seed(seed)
+        traffic_manager.set_synchronous_mode(True)
+    
+    world.tick()  # Tick once after settings
+    print("✓ Deterministic mode enabled")
+    
     # Check if file already exists
     if os.path.exists(log_filename):
         print(f"Warning: File {log_filename} already exists, will be overwritten")
@@ -21,7 +47,7 @@ def record_log(client, world, duration=10, log_filename="recording.log"):
     # Start recording
     print("Starting CARLA recorder...")
     try:
-        client.start_recorder(log_filename)
+        client.start_recorder(log_filename, additional_data=True)
         print("Recorder started successfully")
     except Exception as e:
         print(f"Error starting recorder: {e}")
@@ -35,11 +61,13 @@ def record_log(client, world, duration=10, log_filename="recording.log"):
     vehicle.set_autopilot(True)
     print(f"Vehicle spawned with ID: {vehicle.id}")
     
-    # Record for specified duration
+    # Record for specified duration using world.tick() for sync mode
     print(f"Recording for {duration} seconds...")
-    for i in range(duration):
-        time.sleep(1)
-        print(f"Recording... {i+1}/{duration} seconds")
+    steps = int(duration / 0.05)  # 20 FPS
+    for i in range(steps):
+        world.tick()
+        if i % 20 == 0:  # Print every second
+            print(f"Recording... {i//20 + 1}/{duration} seconds")
     
     # Stop recording - let CARLA handle vehicle cleanup
     print("Stopping recorder...")
@@ -143,6 +171,8 @@ def main():
                        help='Start time for replay (default: 0)')
     parser.add_argument('--follow', type=int, default=0, 
                        help='Actor ID to follow during replay (default: 0)')
+    parser.add_argument('--seed', type=int, default=42,
+                       help='Random seed for deterministic recording (default: 42)')
     
     args = parser.parse_args()
     
@@ -152,7 +182,7 @@ def main():
     world = client.load_world('Town03')
     
     if args.action == 'record':
-        record_log(client, world, args.duration, args.file)
+        record_log(client, world, args.duration, args.file, seed=args.seed)
     elif args.action == 'replay':
         replay_log(client, args.file, args.start, args.duration, args.follow)
     elif args.action == 'info':

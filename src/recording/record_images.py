@@ -33,8 +33,9 @@ def main():
     
     # Spawn vehicle and camera
     blueprint_library = world.get_blueprint_library()
+    # blueprint_library.filter('vehicle.tesla.model3')[0],
     vehicle = world.spawn_actor(
-        blueprint_library.filter('vehicle.tesla.model3')[0],
+        blueprint_library.filter('vehicle.mercedes.coupe')[0],
         world.get_map().get_spawn_points()[0]
     )
     

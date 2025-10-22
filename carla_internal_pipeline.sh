@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Internal CARLA pipeline script - runs inside apptainer container
-# Usage: carla_internal_pipeline.sh <port> <duration> <recording_file> <output_dir> <replay_mode>
+# Usage: carla_internal_pipeline.sh <port> <duration> <recording_file> <output_dir> <replay_mode> <seed>
 
 set -e  # Exit on any error
 
@@ -10,6 +10,7 @@ RECORDING_DURATION=$2
 RECORDING_FILE=$3
 OUTPUT_DIR=$4
 REPLAY_MODE=$5
+SEED=${6:-42}  # Default seed is 42 if not provided
 
 echo "=== CARLA Internal Pipeline Started ==="
 echo "Port: $CARLA_PORT"
@@ -17,6 +18,7 @@ echo "Duration: $RECORDING_DURATION seconds"
 echo "Recording file: $RECORDING_FILE"
 echo "Output directory: $OUTPUT_DIR"
 echo "Replay mode: $REPLAY_MODE"
+echo "Random seed: $SEED"
 
 # Function to check if CARLA server is running
 check_carla_server() {
@@ -57,6 +59,10 @@ wait_for_carla_server() {
 
 # Start CARLA server in background
 echo "Starting CARLA server..."
+
+# # Log GPU visibility for debugging (non-fatal if unavailable)
+# nvidia-smi -L || true
+
 /home/carla/CarlaUE4.sh -RenderOffScreen -nosound -carla-port=$CARLA_PORT &
 CARLA_SERVER_PID=$!
 
@@ -82,7 +88,7 @@ fi
 
 # Step 1: Record simulation
 echo "=== Step 1: Recording simulation ==="
-python3 src/recording/record_replay_logs.py record --duration $RECORDING_DURATION --file "$RECORDING_FILE"
+python3 src/recording/record_replay_logs.py record --duration $RECORDING_DURATION --file "$RECORDING_FILE" --seed $SEED
 
 if [ $? -ne 0 ]; then
     echo "ERROR: Recording failed"
